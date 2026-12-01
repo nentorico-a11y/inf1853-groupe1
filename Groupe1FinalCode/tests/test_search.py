@@ -29,7 +29,7 @@ def test_all_algorithms_exemple(search_fn):
     res = search_fn(maze, True)
     assert res.path is not None
     assert_valid_path(maze, res.path)
-    assert len(res.path) - 1 == 4
+    assert len(res.path) - 1 >= 40   # 40 = optimum (BFS, A*) ; DFS peut faire un détour
     assert res.explored is not None
     assert maze.goal not in res.explored
 
