@@ -87,9 +87,38 @@ def astar(maze: Maze, heuristic='manhattan', trace=False) -> SearchResult:
                 heappush(frontier, (g + h, next(order), neighbor))
         peak = max(peak, len(frontier))
     return _result(parents, maze.goal, expanded, peak, t0, explored)
+def glouton(maze: Maze, heuristic='manhattan', trace=False) -> SearchResult:
+    """Glouton meilleur d'abord : priorité h seule (g ignoré), égalités par ordre d'insertion.
+
+    Recherche en graphe (ensemble fermé, chaque case découverte une seule fois) :
+    complète sur une grille finie, mais non optimale.
+    """
+    t0 = perf_counter()
+    order = count()
+    frontier = [(_heuristic_value(maze.start, maze.goal, heuristic), next(order), maze.start)]
+    parents = {maze.start: None}
+    expanded, peak = 0, 1
+    explored = [] if trace else None
+    while frontier:
+        _, _, current = heappop(frontier)
+        if maze.is_goal(current):
+            return _result(parents, current, expanded, peak, t0, explored)
+        expanded += 1
+        if trace:
+            explored.append(current)
+        for neighbor in maze.neighbors(current):
+            if neighbor not in parents:
+                parents[neighbor] = current
+                h = _heuristic_value(neighbor, maze.goal, heuristic)
+                heappush(frontier, (h, next(order), neighbor))
+        peak = max(peak, len(frontier))
+    return _result(parents, maze.goal, expanded, peak, t0, explored)
 ALGORITHMS = {
     'BFS': bfs,
     'DFS': dfs,
     'A* (Manhattan)': partial(astar, heuristic='manhattan'),
     'A* (Euclidienne)': partial(astar, heuristic='euclidean'),
+    'Glouton (Manhattan)': partial(glouton, heuristic='manhattan'),
 }
+# Méthodes dont l'optimalité est garantie (coût unitaire, heuristique admissible).
+OPTIMALES = ('BFS', 'A* (Manhattan)', 'A* (Euclidienne)')
