@@ -54,7 +54,7 @@ def test_protocol_and_five_measurements(tmp_path):
     assert RATES == [0, .1, .2] and SEEDS == list(range(30))
     df = run_benchmark([5], [0], [0], tmp_path / "resultats.csv")
     raw = pd.read_csv(tmp_path / "mesures_brutes.csv")
-    assert len(df) == 4 and len(raw) == 20
+    assert len(df) == len(ALGORITHMS) and len(raw) == 5 * len(ALGORITHMS)
     for name in ALGORITHMS:
         expected = raw[raw.methode == name].temps_ms.median()
         assert df[df.methode == name].temps_ms.iloc[0] == pytest.approx(expected)

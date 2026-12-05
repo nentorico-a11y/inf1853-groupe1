@@ -24,11 +24,13 @@ une liste fixe de murs admissibles mélangés est utilisée : on ouvre son préf
 de longueur `round(extra * nombre_murs)`. Les variantes sont donc emboîtées.
 Les cartes générées sont connexes. Les cas sans solution sont testés séparément.
 
-BFS, DFS et les deux A* utilisent exactement la même carte. BFS sert de référence
+BFS, DFS, les deux A* et le glouton utilisent exactement la même carte. BFS sert de référence
 pour la longueur optimale. Les deux heuristiques sont admissibles et cohérentes
 dans ce problème à quatre déplacements de coût 1. Les égalités sur `f = g + h`
 sont départagées uniquement par ordre d'insertion, sans priorité secondaire à `h`.
-DFS n'est pas garanti optimal. Le nombre d'états développés peut dépendre des égalités ;
+Le glouton meilleur d'abord trie la frontière sur `h` seule (Manhattan), égalités
+par ordre d'insertion ; chaque case n'est découverte qu'une fois. Il est complet sur
+une grille finie, mais ni lui ni DFS ne sont garantis optimaux. Le nombre d'états développés peut dépendre des égalités ;
 ne pas transformer une observation expérimentale en garantie universelle.
 
 ## Compteurs et temps
@@ -41,7 +43,7 @@ ne pas transformer une observation expérimentale en garantie universelle.
   et configuration ; aucune trace ni animation.
 - Le temps interne inclut reconstruction du chemin et structures de recherche.
   Il exclut génération, validation, lecture/écriture des fichiers et affichage.
-- Conservation des cinq temps et de leur médiane. Ordre des quatre configurations
+- Conservation des cinq temps et de leur médiane. Ordre des cinq configurations
   tournant de manière déterministe d'une carte à la suivante.
 - Tous les chemins mesurés sont vérifiés. Les cinq exécutions doivent fournir
   le même chemin et les mêmes compteurs. Les A* doivent égaler la longueur BFS.
@@ -53,7 +55,7 @@ Les cartes générées sont connexes. Les cas sans solution sont enregistrés s�
 
 Les graphiques montrent les moyennes entre cartes, sauf le temps : médiane des
 médianes par carte. Le CSV brut permet une analyse de dispersion complémentaire.
-La synthèse donne aussi la proportion de solutions optimales, utile pour DFS.
+La synthèse donne aussi la proportion de solutions optimales, utile pour DFS et le glouton.
 Ne pas additionner les répétitions comme s'il s'agissait de nouveaux labyrinthes.
 Les temps comparent ces implémentations Python : ils reflètent aussi le coût du
 tas, du calcul heuristique et des validations de transition. Un A* qui développe

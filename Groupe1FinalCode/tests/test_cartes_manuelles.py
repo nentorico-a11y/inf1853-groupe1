@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from checks import verifier_chemin
 from maze import load
-from search import ALGORITHMS
+from search import ALGORITHMS, OPTIMALES
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 LONGUEUR = lambda res: len(res.path) - 1
@@ -13,7 +13,7 @@ LONGUEUR = lambda res: len(res.path) - 1
 def test_exemple(name):
     res = ALGORITHMS[name](load(DATA / "exemple.txt"))
     assert verifier_chemin(load(DATA / "exemple.txt"), res.path)
-    if name != "DFS":
+    if name in OPTIMALES:
         assert LONGUEUR(res) == 40
 
 
@@ -35,7 +35,7 @@ def test_cycles_terminent_avec_un_chemin_valide(name):
     m = load(DATA / "cycles.txt")
     res = ALGORITHMS[name](m)
     assert verifier_chemin(m, res.path)
-    if name != "DFS":
+    if name in OPTIMALES:
         assert LONGUEUR(res) == 24
 
 
@@ -43,3 +43,12 @@ def test_cycles_terminent_avec_un_chemin_valide(name):
 @pytest.mark.parametrize("name", list(ALGORITHMS))
 def test_arrivee_isolee(carte, name):
     assert ALGORITHMS[name](load(DATA / carte)).path is None
+
+
+def test_piege_glouton_glouton_non_optimal():
+    """Le glouton suit h vers l'ouverture de gauche ; le plus court passe à droite."""
+    m = load(DATA / "piege_glouton.txt")
+    longueurs = {name: LONGUEUR(f(m)) for name, f in ALGORITHMS.items()}
+    assert all(longueurs[name] == 15 for name in OPTIMALES)
+    assert longueurs["Glouton (Manhattan)"] == 21
+    assert verifier_chemin(m, ALGORITHMS["Glouton (Manhattan)"](m).path)

@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 from checks import verifier_chemin
 from maze import generate
-from search import ALGORITHMS
+from search import ALGORITHMS, OPTIMALES
 
 ROOT = Path(__file__).resolve().parent
 
@@ -88,7 +88,7 @@ def run_benchmark(sizes=SIZES, rates=RATES, seeds=SEEDS,
                 raise RuntimeError(f"Désaccord avec BFS sur l'existence d'une solution : "
                                    f"{n}, {extra}, {seed}, {name}")
             length = len(result.path) - 1 if found else nan
-            if found and (length < optimum or (name.startswith("A*") and length != optimum)):
+            if found and (length < optimum or (name in OPTIMALES and length != optimum)):
                 raise RuntimeError("Optimalité incohérente avec BFS")
             records.append(dict(taille=int(n), extra=float(extra), graine=int(seed),
                                 methode=name, trouve=found, longueur=length,
@@ -149,6 +149,7 @@ def write_outputs(df, raw, manifest, out, sizes, rates, seeds):
         echauffements=WARMUPS, repetitions=REPETITIONS,
         agregation="médiane des cinq temps par carte et méthode",
         departage_astar="f puis ordre d'insertion",
+        departage_glouton="h puis ordre d'insertion",
         ordre_methodes="rotation déterministe par carte")
     out.with_name("environnement.json").write_text(
         json.dumps(env, ensure_ascii=False, indent=2), encoding="utf-8")

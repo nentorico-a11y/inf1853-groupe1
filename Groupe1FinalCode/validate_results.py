@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from maze import generate
-from search import ALGORITHMS
+from search import ALGORITHMS, OPTIMALES
 from experiments import SIZES, RATES, SEEDS, REPETITIONS
 
 def validate(directory):
@@ -15,7 +15,10 @@ def validate(directory):
     raw = pd.read_csv(directory / "mesures_brutes.csv")
     manifest = pd.read_csv(directory / "manifest_cartes.csv")
     keys = ["taille", "extra", "graine", "methode"]
-    assert len(df) == 1440 and len(raw) == 7200 and len(manifest) == 360
+    n_cartes = len(SIZES) * len(RATES) * len(SEEDS)
+    n_resultats = n_cartes * len(ALGORITHMS)
+    assert len(manifest) == n_cartes and len(df) == n_resultats
+    assert len(raw) == n_resultats * REPETITIONS
     assert not df.duplicated(keys).any()
     assert not manifest.duplicated(keys[:3]).any()
     assert set(df.taille) == set(SIZES) and set(df.extra) == set(RATES)
@@ -32,7 +35,7 @@ def validate(directory):
     lengths = df.pivot(index=keys[:3], columns="methode", values="longueur")
     for name in ALGORITHMS:
         assert (lengths[name] >= lengths.BFS).all()
-        if name.startswith("A*"):
+        if name in OPTIMALES:
             assert lengths[name].equals(lengths.BFS)
     expected = set(product(SIZES, RATES, SEEDS))
     assert set(manifest[keys[:3]].itertuples(index=False, name=None)) == expected
@@ -50,7 +53,8 @@ def validate(directory):
         for seed in SEEDS:
             a, b, c = [generate(n, extra, seed).grid for extra in RATES]
             assert np.all(b <= a) and np.all(c <= b)
-    print("Validation réussie : 360 cartes, 1440 résultats, 7200 temps et 120 triplets emboîtés.")
+    print(f"Validation réussie : {n_cartes} cartes, {n_resultats} résultats, "
+          f"{n_resultats * REPETITIONS} temps et {len(SIZES) * len(SEEDS)} triplets emboîtés.")
 
 
 if __name__ == "__main__":
