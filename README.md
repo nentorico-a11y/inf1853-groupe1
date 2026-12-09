@@ -37,6 +37,14 @@ clic droit = arrivée ; **Enregistrer TXT** écrit `data/carte_personnalisee.txt
 Les temps affichés dans l'interface incluent la collecte des traces : pour comparer les méthodes,
 utiliser les résultats de `experiments.py`, mesurés sans traces.
 
+**Générer une carte depuis l'interface** (en bas à droite) :
+- mode **Manuel** : saisir Taille (impaire, au moins 5), Taux (0 à 1) et Graine, puis **Générer** ;
+- mode **Automatique** : **Générer** tire une taille (11, 21, 41 ou 81), un taux (0, 0,1 ou 0,2) et une
+  graine. Les valeurs restent affichées, ce qui permet de refaire la même carte en mode Manuel. Si la
+  case **Lancer aussitôt** est cochée, l'animation démarre tout de suite.
+
+Le logo `data/logo.png` est facultatif : sans ce fichier, l'interface démarre normalement.
+
 ## Structure
 
 | Fichier | Contenu |
@@ -44,7 +52,7 @@ utiliser les résultats de `experiments.py`, mesurés sans traces.
 | `maze.py` | Classe `Maze` (validation, voisins N/E/S/O), lecture TXT `load()`, génération `generate()` |
 | `search.py` | `bfs`, `dfs`, `astar` (Manhattan, euclidienne), `glouton` (Manhattan) et `SearchResult` |
 | `checks.py` | `verifier_chemin()` : contrôle indépendant de chaque chemin |
-| `visualize.py` | Affichage statique `afficher()`, animation, interface interactive |
+| `visualize.py` | Affichage statique `afficher()`, animation, interface interactive, génération de cartes (modes Manuel et Automatique) |
 | `experiments.py` | Protocole, campagne, exports CSV, graphiques, validation (`--valider`) |
 | `main.py` | Démonstration |
 | `tests/` | Tests automatiques (`python -m pytest`) |
@@ -85,6 +93,10 @@ par membre), nous avons procédé aux changements suivants :
    déterminisme), carte `piege_glouton` dans `tests/test_cartes_manuelles.py`, comptes de
    `validate_results.py` calculés à partir du nombre de méthodes ; 208 tests réussis.
 5. **Interface** : le glouton est sélectionnable dans la liste des méthodes (démonstration).
+6. **Après la présentation : génération de cartes dans l'interface** (taille, taux, graine),
+   modes Manuel et Automatique, lancement automatique, logo. Nouveau fichier
+   `tests/test_interface_generation.py` (12 tests) : **220 tests réussis**. Le code de recherche
+   et la campagne n'ont pas changé, donc les résultats sont identiques.
 
 ## Remarques
 

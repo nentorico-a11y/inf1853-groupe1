@@ -5,14 +5,20 @@ case développée bleu clair, chemin final orange.
 """
 from __future__ import annotations
 from pathlib import Path
+import random
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
-from matplotlib.widgets import Button, RadioButtons, Slider
-from maze import Maze
+from matplotlib.widgets import Button, CheckButtons, RadioButtons, Slider, TextBox
+from maze import Maze, generate
 from search import SearchResult
+
+# Valeurs tirées en mode automatique : celles de la campagne officielle.
+TAILLES_AUTO = (11, 21, 41, 81)
+TAUX_AUTO = (0.0, 0.1, 0.2)
+GRAINE_MAX = 9999
 
 
 COLOR_MAP = ListedColormap([
@@ -147,6 +153,8 @@ def update_frame(self):
 # ---------- Interface interactive (F11)
 
 class MazeVisualizer:
+    LOGO_PATH = Path(__file__).resolve().parent / "data/logo.png"
+
     def __init__(self, maze, algorithms, default_algo="BFS", save_path=None):
         self.save_path = Path(save_path) if save_path else Path(__file__).resolve().parent / "data/carte_personnalisee.txt"
         self.maze, self.algorithms = maze, algorithms
@@ -167,16 +175,125 @@ class MazeVisualizer:
         self.buttons = []
         for x, y, w, label, action in [(.08,.04,.13,"Lancer",self.start),
                 (.23,.04,.13,"Pause",self.pause), (.38,.04,.17,"Réinitialiser",self.reset),
-                (.69,.18,.28,"Enregistrer TXT",self.save)]:
+                (.69,.04,.13,"Enregistrer TXT",self.save)]:
             button = Button(self.fig.add_axes([x,y,w,.055]), label)
             button.on_clicked(action)
             self.buttons.append(button)
         self.speed = Slider(self.fig.add_axes([.72,.30,.20,.04]), "Délai (ms)", 10, 500, valinit=160)
         self.speed.on_changed(self.change_speed)
+        # Génération d'un nouveau labyrinthe depuis l'interface (taille, taux, graine)
+        rows, cols = maze.shape
+        taille_init = str(rows) if rows == cols else "21"
+        self.gen_button = Button(self.fig.add_axes([.84,.04,.13,.055]), "Générer")
+        self.gen_button.on_clicked(self.generate_new)
+        self.size_box = TextBox(self.fig.add_axes([.725,.13,.05,.045]), "Taille ", initial=taille_init)
+        self.rate_box = TextBox(self.fig.add_axes([.83,.13,.05,.045]), "Taux ", initial="0.1")
+        self.seed_box = TextBox(self.fig.add_axes([.935,.13,.045,.045]), "Graine ", initial="0")
+        # Mode de génération : automatique (tirage) ou manuel (valeurs saisies)
+        self.mode_radio = RadioButtons(self.fig.add_axes([.69,.19,.14,.085]), ["Automatique", "Manuel"], active=1)
+        self.mode_radio.on_clicked(self.change_mode)
+        self.auto_check = CheckButtons(self.fig.add_axes([.84,.19,.13,.085]), ["Lancer\naussitôt"], [True])
+        self.rng = random.Random()
+        self._add_logo()
+        self.mode = "Manuel"
+        self._set_boxes_active(True)
         self.fig.canvas.mpl_connect("button_press_event", self.click)
         self.compute()
         self.anim = FuncAnimation(self.fig, lambda frame: update_frame(self), interval=160,
                                   cache_frame_data=False)
+
+    def _redraw_grid(self):
+        """Redessine la grille quand la carte change de dimensions."""
+        self.ax.clear()
+        self.canvas = _build_base_canvas(self.maze)
+        self.im = self.ax.imshow(self.canvas, cmap=COLOR_MAP, vmin=0, vmax=5)
+        _format_grid_axes(self.ax, self.maze, "Navigation")
+        _add_legend(self.ax)
+        self.agent_marker, = self.ax.plot([], [], "o", color="#1E3A8A", markeredgecolor="white")
+
+    def _add_logo(self):
+        """Affiche data/logo.png en haut à droite et comme icône de fenêtre, s'il existe."""
+        path = Path(self.LOGO_PATH)
+        if not path.exists():
+            return
+        try:
+            image = plt.imread(path)
+        except (OSError, ValueError, SyntaxError):
+            return
+        self.logo_ax = self.fig.add_axes([.86,.80,.12,.17])
+        self.logo_ax.imshow(image)
+        self.logo_ax.axis("off")
+        manager = getattr(self.fig.canvas, "manager", None)
+        window = getattr(manager, "window", None)
+        try:
+            manager.set_window_title("Navigation dans des labyrinthes — Groupe 1")
+        except Exception:
+            pass
+        try:  # Windows : icône propre dans la barre des tâches (sinon celle de Python)
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Groupe1.Labyrinthes")
+        except Exception:
+            pass
+        try:
+            if hasattr(window, "setWindowIcon"):  # moteur Qt (QtAgg)
+                from matplotlib.backends.qt_compat import QtGui
+                self._icon = QtGui.QIcon(str(path))
+                window.setWindowIcon(self._icon)
+            elif hasattr(window, "iconphoto"):  # moteur Tk (TkAgg)
+                import tkinter as tk
+                self._icon = tk.PhotoImage(file=str(path), master=window)
+                window.iconphoto(True, self._icon)
+        except Exception:
+            pass
+
+    def _set_boxes_active(self, active):
+        """Rend les champs modifiables (manuel) ou grisés (automatique)."""
+        for box in (self.size_box, self.rate_box, self.seed_box):
+            box.set_active(active)
+            box.color = "white" if active else "#E5E7EB"
+            box.hovercolor = "#F3F4F6" if active else "#E5E7EB"
+            box.ax.set_facecolor(box.color)
+            box.text_disp.set_color("black" if active else "#6B7280")
+        self.fig.canvas.draw_idle()
+
+    def change_mode(self, label):
+        self.mode = label
+        self._set_boxes_active(label == "Manuel")
+        if label == "Automatique":
+            self.phase_text.set_text("Mode automatique : cliquez sur Générer pour tirer une carte")
+        else:
+            self.phase_text.set_text("Mode manuel : saisissez Taille, Taux et Graine, puis Générer")
+        self.fig.canvas.draw_idle()
+
+    def _tirer_parametres(self):
+        """Tire une taille, un taux et une graine, et les affiche dans les champs."""
+        self.size_box.set_val(str(self.rng.choice(TAILLES_AUTO)))
+        self.rate_box.set_val(str(self.rng.choice(TAUX_AUTO)))
+        self.seed_box.set_val(str(self.rng.randint(0, GRAINE_MAX)))
+
+    def generate_new(self, event=None):
+        """Génère une carte : tirée au hasard (automatique) ou saisie (manuel)."""
+        if self.mode == "Automatique":
+            self._tirer_parametres()
+        try:
+            n = int(self.size_box.text)
+            rate = float(self.rate_box.text.replace(",", "."))
+            seed = int(self.seed_box.text)
+            maze = generate(n, extra=rate, seed=seed)
+        except ValueError as err:
+            self.phase_text.set_text(f"Paramètres invalides : {err} (taille impaire >= 5, taux entre 0 et 1)")
+            self.fig.canvas.draw_idle()
+            return
+        self.maze = maze
+        self._redraw_grid()
+        self.compute()
+        info = f"Carte {n} × {n}, taux {rate:.2f}, graine {seed}"
+        if self.mode == "Automatique" and self.auto_check.get_status()[0]:
+            self.start()
+            self.phase_text.set_text(f"{info} — recherche en cours")
+        else:
+            self.phase_text.set_text(f"{info} — cliquez sur Lancer")
+        self.fig.canvas.draw_idle()
 
     def compute(self):
         self.result = self.algorithms[self.current_algo](self.maze, trace=True)
